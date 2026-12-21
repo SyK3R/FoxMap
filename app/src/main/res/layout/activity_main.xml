@@ -11,7 +11,7 @@
         android:layout_height="wrap_content"
         android:textSize="16sp"
         android:paddingBottom="16dp"
-        android:text="Verificando status do Shizuku..." />
+        android:text="Verificando status..." />
 
     <Button
         android:id="@+id/btnShizukuPermission"
@@ -27,24 +27,31 @@
         android:text="Abrir Acessibilidade (ativar captura de teclado)" />
 
     <Button
-        android:id="@+id/btnAddMapping"
+        android:id="@+id/btnOverlayPermission"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:text="Adicionar mapeamento (toque na tela)" />
+        android:text="Permitir exibir sobre outros apps (botão flutuante)" />
 
     <Button
-        android:id="@+id/btnStartMapping"
+        android:id="@+id/btnAddGame"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:text="Iniciar mapeamento" />
+        android:text="+ Adicionar jogo" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="Meus jogos (toque para abrir, segure para remover):"
+        android:textStyle="bold" />
 
     <ListView
-        android:id="@+id/mappingList"
+        android:id="@+id/gameList"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="8dp"
         android:layout_weight="1" />
 
 </LinearLayout>

@@ -2,30 +2,26 @@ package com.syker.foxmap.ui
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.widget.ArrayAdapter
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.syker.foxmap.mapping.KeyMapping
-import com.syker.foxmap.mapping.MappingProfile
 import com.syker.foxmap.databinding.ActivityMainBinding
-import com.syker.foxmap.service.MappingForegroundService
+import com.syker.foxmap.mapping.GameProfile
+import com.syker.foxmap.mapping.GameProfileStore
 import com.syker.foxmap.shizuku.ShizukuPermissionManager
 import rikka.shizuku.Shizuku
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private lateinit var profile: MappingProfile
+    private lateinit var games: MutableList<GameProfile>
     private lateinit var listAdapter: ArrayAdapter<String>
 
     private val permissionResultListener =
-        Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        Shizuku.OnRequestPermissionResultListener { requestCode, _ ->
             if (requestCode == ShizukuPermissionManager.REQUEST_CODE) {
                 runOnUiThread { refreshStatus() }
             }
@@ -36,10 +32,35 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        profile = MappingProfile.load(applicationContext)
+        games = GameProfileStore.loadAll(applicationContext)
         listAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
-        binding.mappingList.adapter = listAdapter
-        refreshMappingList()
+        binding.gameList.adapter = listAdapter
+        refreshGameList()
+
+        binding.gameList.setOnItemClickListener { _, _, position, _ ->
+            val game = games[position]
+            val launchIntent = packageManager.getLaunchIntentForPackage(game.packageName)
+            if (launchIntent != null) {
+                startActivity(launchIntent)
+            } else {
+                Toast.makeText(this, "Não foi possível abrir ${game.appName}", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.gameList.setOnItemLongClickListener { _, _, position, _ ->
+            val game = games[position]
+            AlertDialog.Builder(this)
+                .setTitle("Remover ${game.appName}?")
+                .setMessage("Os mapeamentos desse jogo serão apagados.")
+                .setPositiveButton("Remover") { _, _ ->
+                    GameProfileStore.remove(applicationContext, game.packageName)
+                    games.removeAt(position)
+                    refreshGameList()
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+            true
+        }
 
         binding.btnShizukuPermission.setOnClickListener {
             if (ShizukuPermissionManager.hasPermission()) {
@@ -53,16 +74,20 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
-        binding.btnAddMapping.setOnClickListener { showAddMappingDialog() }
-
-        binding.btnStartMapping.setOnClickListener {
-            if (!ShizukuPermissionManager.hasPermission()) {
-                Toast.makeText(this, "Conceda a permissão do Shizuku primeiro", Toast.LENGTH_LONG).show()
-                return@setOnClickListener
+        binding.btnOverlayPermission.setOnClickListener {
+            if (Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Permissão já concedida", Toast.LENGTH_SHORT).show()
+            } else {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
             }
-            startForegroundService(Intent(this, MappingForegroundService::class.java))
-            Toast.makeText(this, "Mapeamento iniciado", Toast.LENGTH_SHORT).show()
         }
+
+        binding.btnAddGame.setOnClickListener { showAddGameDialog() }
 
         Shizuku.addRequestPermissionResultListener(permissionResultListener)
     }
@@ -78,67 +103,53 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshStatus() {
-        binding.statusText.text = when {
-            !ShizukuPermissionManager.isShizukuAvailable() ->
-                "Shizuku não está rodando. Abra o app Shizuku e ative o serviço (ADB wireless ou root)."
-            !ShizukuPermissionManager.hasPermission() ->
-                "Shizuku disponível, mas a permissão ainda não foi concedida."
-            else -> "Shizuku pronto. Ative a Acessibilidade e inicie o mapeamento."
+        binding.statusText.text = buildString {
+            append(
+                when {
+                    !ShizukuPermissionManager.isShizukuAvailable() -> "Shizuku não está rodando."
+                    !ShizukuPermissionManager.hasPermission() -> "Shizuku disponível, falta conceder permissão."
+                    else -> "Shizuku pronto."
+                }
+            )
+            append(if (Settings.canDrawOverlays(this@MainActivity)) " Sobreposição OK." else " Falta permitir sobreposição.")
         }
     }
 
-    private fun refreshMappingList() {
+    private fun refreshGameList() {
         listAdapter.clear()
-        listAdapter.addAll(
-            profile.mappings.map { m ->
-                val tipo = if (m.hold) "hold" else "tap"
-                "${KeyEvent.keyCodeToString(m.keyCode)} -> (${m.x}, ${m.y}) [$tipo] ${m.label}"
-            }
-        )
+        listAdapter.addAll(games.map { "${it.appName}  (${it.mappings.size} teclas mapeadas)" })
     }
 
-    private fun showAddMappingDialog() {
-        val view = LayoutInflater.from(this).inflate(android.R.layout.select_dialog_item, null)
-        // Dialog simples feito com campos programáticos para manter o
-        // primeiro marco enxuto (sem layout XML dedicado).
-        val container = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(48, 24, 48, 24)
+    private fun showAddGameDialog() {
+        val launchables = packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+            0
+        ).sortedBy { it.loadLabel(packageManager).toString() }
+
+        val alreadyAdded = games.map { it.packageName }.toSet()
+        val candidates = launchables.filter { it.activityInfo.packageName !in alreadyAdded }
+        val labels = candidates.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+
+        if (candidates.isEmpty()) {
+            Toast.makeText(this, "Nenhum app novo encontrado", Toast.LENGTH_SHORT).show()
+            return
         }
-        val keyCodeInput = EditText(this).apply {
-            hint = "Nome da tecla (ex: KEYCODE_W)"
-        }
-        val xInput = EditText(this).apply {
-            hint = "X (pixels)"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-        }
-        val yInput = EditText(this).apply {
-            hint = "Y (pixels)"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-        }
-        val holdCheck = CheckBox(this).apply {
-            text = "Manter toque enquanto a tecla estiver pressionada (hold)"
-            isChecked = true
-        }
-        container.addView(keyCodeInput)
-        container.addView(xInput)
-        container.addView(yInput)
-        container.addView(holdCheck)
 
         AlertDialog.Builder(this)
-            .setTitle("Novo mapeamento")
-            .setView(container)
-            .setPositiveButton("Salvar") { _, _ ->
-                val keyCode = KeyEvent.keyCodeFromString(keyCodeInput.text.toString().trim())
-                val x = xInput.text.toString().toIntOrNull()
-                val y = yInput.text.toString().toIntOrNull()
-                if (keyCode == KeyEvent.KEYCODE_UNKNOWN || x == null || y == null) {
-                    Toast.makeText(this, "Dados inválidos", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                profile.mappings.add(KeyMapping(keyCode, x, y, holdCheck.isChecked))
-                MappingProfile.save(applicationContext, profile)
-                refreshMappingList()
+            .setTitle("Escolha o jogo/app")
+            .setItems(labels) { _, which ->
+                val info = candidates[which]
+                val pkg = info.activityInfo.packageName
+                val name = info.loadLabel(packageManager).toString()
+                val profile = GameProfile(packageName = pkg, appName = name)
+                GameProfileStore.upsert(applicationContext, profile)
+                games.add(profile)
+                refreshGameList()
+                Toast.makeText(
+                    this,
+                    "Adicionado! Abra $name e toque no botão flutuante pra mapear.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
             .setNegativeButton("Cancelar", null)
             .show()
