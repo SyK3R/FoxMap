@@ -36,6 +36,7 @@ class KeyCaptureAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
+        if (packageName == applicationContext.packageName || packageName == "com.android.systemui") return
         if (packageName == currentPackage) return
         currentPackage = packageName
 

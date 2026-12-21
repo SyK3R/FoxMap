@@ -79,10 +79,10 @@ class OverlayButtonService : Service() {
         if (!canDrawOverlays() || floatingButton != null) return
 
         val button = View(this).apply {
-            setBackgroundResource(android.R.drawable.presence_online)
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Color.rgb(255, 87, 34)) }
         }
         val params = WindowManager.LayoutParams(
-            72, 72,
+            140, 140,
             overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             android.graphics.PixelFormat.TRANSLUCENT
