@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FoxMap</string>
+    <string name="accessibility_service_description">Permite que o FoxMap intercepte teclas do teclado físico/gamepad e as converta em toques na tela, conforme o perfil de mapeamento configurado.</string>
+</resources>

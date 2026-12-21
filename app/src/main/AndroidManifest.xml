@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Shizuku entrega os comandos via shell (uid shell), não precisamos de
+         permissões perigosas aqui; FOREGROUND_SERVICE é só para o serviço
+         de captura continuar vivo enquanto o mapeamento está ativo. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="FoxMap"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.FoxMap">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Serviço de acessibilidade: único jeito, sem root, de interceptar
+             eventos de teclado físico antes que o sistema os entregue ao app
+             em primeiro plano (FLAG_REQUEST_FILTER_KEY_EVENTS). -->
+        <service
+            android:name=".service.KeyCaptureAccessibilityService"
+            android:exported="true"
+            android:label="FoxMap - Captura de teclado"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Foreground service que mantém a engine de mapeamento + a conexão
+             com o Shizuku UserService vivas enquanto o usuário está jogando. -->
+        <service
+            android:name=".service.MappingForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="input_remapping" />
+        </service>
+
+        <!-- Receiver padrão exigido pelo Shizuku para apps que usam a API via
+             broadcast (necessário em dispositivos sem o app Shizuku mais
+             recente / fallback de binder). -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+    </application>
+</manifest>
