@@ -27,9 +27,6 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         private const val VERSION = 1
     }
 
-    // Construtor exigido pelo Shizuku para instanciar o UserService.
-    constructor()
-
     override fun getVersion(): Int = VERSION
 
     override fun tap(x: Int, y: Int) {
@@ -37,9 +34,6 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
     }
 
     override fun touchDown(pointerId: Int, x: Int, y: Int) {
-        // pointerId é ignorado por enquanto (ver limitação acima); mantido
-        // na interface para não quebrar quem já consome a API quando o
-        // backend de multi-touch via uinput for implementado.
         runShell("input touchscreen motionevent DOWN $x $y")
     }
 
@@ -48,9 +42,6 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
     }
 
     override fun touchUp(pointerId: Int) {
-        // O comando `motionevent UP` exige coordenadas, mas o sistema usa
-        // a última posição conhecida do ponteiro; reenviamos (0,0) como
-        // no-op seguro quando o chamador não guardou a última posição.
         runShell("input touchscreen motionevent UP 0 0")
     }
 
