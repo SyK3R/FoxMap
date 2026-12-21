@@ -1,66 +1,89 @@
 package com.syker.foxmap.input
 
+import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.InputEvent
+import android.view.MotionEvent
+import kotlin.system.exitProcess
 
-/**
- * Implementação do serviço privilegiado. Essa classe NÃO roda no processo
- * normal do app: o Shizuku a instancia num processo separado, com o uid
- * "shell" (o mesmo uid que o `adb shell` usa), via
- * `Shizuku.bindUserService(...)`.
- *
- * Como o uid shell já tem permissão para rodar `/system/bin/input`
- * (o mesmo binário usado por `adb shell input tap x y`), toda a "mágica"
- * aqui é só montar a linha de comando certa e executar.
- *
- * Limitação atual (fatia vertical / primeiro marco): o binário `input`
- * padrão do Android só injeta UM ponteiro de toque por vez via
- * `motionevent DOWN/MOVE/UP`. Ou seja, dá pra segurar um toque (ex.: botão
- * de tiro) OU mover um analógico virtual, mas não dois toques
- * simultâneos de verdade ainda. Pra multi-touch real (ex.: WASD + botão de
- * ação ao mesmo tempo) o próximo passo é trocar essa implementação por um
- * dispositivo virtual via `/system/bin/uinput`, que é descrito no README.
- */
+/** Roda no processo shell do Shizuku e injeta multitoque direto no sistema. */
 class FoxMapInputService : IFoxMapInputService.Stub() {
 
-    companion object {
-        private const val TAG = "FoxMapInputService"
-        private const val VERSION = 1
+    private val pointers = LinkedHashMap<Int, Pair<Float, Float>>()
+    private var downTime = 0L
+
+    private val manager: Any by lazy {
+        val clazz = try {
+            Class.forName("android.hardware.input.InputManagerGlobal")
+        } catch (_: ClassNotFoundException) {
+            Class.forName("android.hardware.input.InputManager")
+        }
+        clazz.getDeclaredMethod("getInstance").invoke(null)!!
     }
 
-    override fun getVersion(): Int = VERSION
-
-    override fun tap(x: Int, y: Int) {
-        runShell("input touchscreen tap $x $y")
+    private val inject by lazy {
+        manager.javaClass.getMethod("injectInputEvent", InputEvent::class.java, Int::class.javaPrimitiveType)
     }
 
-    override fun touchDown(pointerId: Int, x: Int, y: Int) {
-        runShell("input touchscreen motionevent DOWN $x $y")
+    @Synchronized
+    override fun touchDown(id: Int, x: Int, y: Int) {
+        if (pointers.containsKey(id)) return
+        pointers[id] = x.toFloat() to y.toFloat()
+        if (pointers.size == 1) {
+            downTime = SystemClock.uptimeMillis()
+            send(MotionEvent.ACTION_DOWN, 0)
+        } else {
+            send(MotionEvent.ACTION_POINTER_DOWN, pointers.keys.indexOf(id))
+        }
     }
 
-    override fun touchMove(pointerId: Int, x: Int, y: Int) {
-        runShell("input touchscreen motionevent MOVE $x $y")
+    @Synchronized
+    override fun touchMove(id: Int, x: Int, y: Int) {
+        if (!pointers.containsKey(id)) return
+        pointers[id] = x.toFloat() to y.toFloat()
+        send(MotionEvent.ACTION_MOVE, 0)
     }
 
-    override fun touchUp(pointerId: Int) {
-        runShell("input touchscreen motionevent UP 0 0")
-    }
-
-    override fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int) {
-        runShell("input touchscreen swipe $x1 $y1 $x2 $y2 $durationMs")
+    @Synchronized
+    override fun touchUp(id: Int) {
+        if (!pointers.containsKey(id)) return
+        if (pointers.size == 1) send(MotionEvent.ACTION_UP, 0)
+        else send(MotionEvent.ACTION_POINTER_UP, pointers.keys.indexOf(id))
+        pointers.remove(id)
     }
 
     override fun destroy() {
-        Log.i(TAG, "FoxMapInputService destruído")
+        exitProcess(0)
     }
 
-    private fun runShell(command: String) {
+    private fun send(action: Int, index: Int) {
+        val props = pointers.keys.map { key ->
+            MotionEvent.PointerProperties().apply {
+                id = key
+                toolType = MotionEvent.TOOL_TYPE_FINGER
+            }
+        }.toTypedArray()
+        val coords = pointers.values.map { point ->
+            MotionEvent.PointerCoords().apply {
+                x = point.first
+                y = point.second
+                pressure = 1f
+                size = 1f
+            }
+        }.toTypedArray()
+        val event = MotionEvent.obtain(
+            downTime, SystemClock.uptimeMillis(),
+            action or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            pointers.size, props, coords,
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0
+        )
         try {
-            val process = ProcessBuilder("sh", "-c", command)
-                .redirectErrorStream(true)
-                .start()
-            process.waitFor()
+            inject.invoke(manager, event, 0)
         } catch (t: Throwable) {
-            Log.e(TAG, "Falha ao executar: $command", t)
+            Log.e("FoxMapInput", "Falha ao injetar toque", t)
+        } finally {
+            event.recycle()
         }
     }
 }

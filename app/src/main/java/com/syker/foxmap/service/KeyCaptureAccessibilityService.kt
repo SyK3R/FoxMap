@@ -1,48 +1,48 @@
 package com.syker.foxmap.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ComponentName
 import android.content.Intent
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import com.syker.foxmap.input.InputInjector
-import com.syker.foxmap.mapping.ActiveGameState
 import com.syker.foxmap.mapping.GameProfileStore
 import com.syker.foxmap.mapping.KeyToTouchEngine
 
 class KeyCaptureAccessibilityService : AccessibilityService() {
 
     private val engine = KeyToTouchEngine()
-    private var currentPackage: String? = null
+    private var overlay: MapperOverlay? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        val info = serviceInfo
-        info.flags = info.flags or
-            android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-        serviceInfo = info
-
+        overlay = MapperOverlay(this) { profile -> engine.setProfile(profile) }
         InputInjector.connect()
-        startForegroundService(Intent(this, OverlayButtonService::class.java))
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        return when (event.action) {
-            KeyEvent.ACTION_DOWN -> engine.onKeyDown(event.keyCode)
-            KeyEvent.ACTION_UP -> engine.onKeyUp(event.keyCode)
-            else -> false
-        }
+        val ui = overlay ?: return false
+        return if (ui.isEditing) ui.onKey(event) else engine.onKey(event)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val packageName = event.packageName?.toString() ?: return
-        if (packageName == applicationContext.packageName || packageName == "com.android.systemui") return
-        if (packageName == currentPackage) return
-        currentPackage = packageName
+        val pkg = event.packageName?.toString() ?: return
+        val cls = event.className?.toString() ?: return
+        if (pkg == applicationContext.packageName) return
 
-        val profile = GameProfileStore.findByPackage(applicationContext, packageName)
+        // Só troca de perfil quando abre uma tela de verdade (ignora popups, teclado, volume...)
+        try {
+            packageManager.getActivityInfo(ComponentName(pkg, cls), 0)
+        } catch (_: Exception) {
+            return
+        }
+
+        val ui = overlay ?: return
+        if (ui.profile?.packageName == pkg) return
+        val profile = GameProfileStore.findByPackage(applicationContext, pkg)
         engine.setProfile(profile)
-        ActiveGameState.set(profile)
+        ui.show(profile)
     }
 
     override fun onInterrupt() {
@@ -51,7 +51,8 @@ class KeyCaptureAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         engine.releaseAll()
-        ActiveGameState.set(null)
+        overlay?.show(null)
+        overlay = null
         InputInjector.disconnect()
         return super.onUnbind(intent)
     }

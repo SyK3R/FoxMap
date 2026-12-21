@@ -1,45 +1,76 @@
 package com.syker.foxmap.mapping
 
+import android.view.KeyEvent
 import com.syker.foxmap.input.InputInjector
 
 class KeyToTouchEngine {
 
     private var profile: GameProfile? = null
-    private val pressedKeys = mutableSetOf<Int>()
+    private val buttons = mutableMapOf<Int, Int>() // tecla -> id do dedo
+    private val directions = mutableSetOf<Int>()
+    private var stickDown = false
 
     fun setProfile(newProfile: GameProfile?) {
         releaseAll()
         profile = newProfile
     }
 
-    fun onKeyDown(keyCode: Int): Boolean {
-        val mapping = profile?.findByKeyCode(keyCode) ?: return false
-        if (!pressedKeys.add(keyCode)) return true
+    fun onKey(event: KeyEvent): Boolean {
+        val mappings = profile?.mappings ?: return false
+        val key = event.keyCode
+        val down = event.action == KeyEvent.ACTION_DOWN
 
-        if (mapping.hold) {
-            InputInjector.touchDown(mapping.keyCode, mapping.x, mapping.y)
+        val stick = mappings.firstOrNull { it.radius > 0 }
+        if (stick != null && key in WASD) {
+            val changed = if (down) directions.add(key) else directions.remove(key)
+            if (changed) moveStick(stick)
+            return true
+        }
+
+        val mapping = mappings.firstOrNull { it.radius == 0 && it.keyCode == key } ?: return false
+        if (down) {
+            if (key !in buttons) {
+                val id = (1..9).firstOrNull { it !in buttons.values } ?: return true
+                buttons[key] = id
+                InputInjector.touchDown(id, mapping.x, mapping.y)
+            }
         } else {
-            InputInjector.tap(mapping.x, mapping.y)
+            buttons.remove(key)?.let { InputInjector.touchUp(it) }
         }
         return true
     }
 
-    fun onKeyUp(keyCode: Int): Boolean {
-        val mapping = profile?.findByKeyCode(keyCode) ?: return false
-        pressedKeys.remove(keyCode)
-
-        if (mapping.hold) {
-            InputInjector.touchUp(mapping.keyCode)
+    private fun moveStick(stick: KeyMapping) {
+        if (directions.isEmpty()) {
+            if (stickDown) InputInjector.touchUp(0)
+            stickDown = false
+            return
         }
-        return true
+        var dx = 0
+        var dy = 0
+        if (KeyEvent.KEYCODE_A in directions) dx -= 1
+        if (KeyEvent.KEYCODE_D in directions) dx += 1
+        if (KeyEvent.KEYCODE_W in directions) dy -= 1
+        if (KeyEvent.KEYCODE_S in directions) dy += 1
+        val length = if (dx != 0 && dy != 0) 0.707f else 1f
+        if (!stickDown) InputInjector.touchDown(0, stick.x, stick.y)
+        stickDown = true
+        InputInjector.touchMove(
+            0,
+            stick.x + (dx * stick.radius * length).toInt(),
+            stick.y + (dy * stick.radius * length).toInt()
+        )
     }
 
     fun releaseAll() {
-        pressedKeys.toList().forEach { keyCode ->
-            profile?.findByKeyCode(keyCode)?.let { m ->
-                if (m.hold) InputInjector.touchUp(m.keyCode)
-            }
-        }
-        pressedKeys.clear()
+        buttons.values.forEach { InputInjector.touchUp(it) }
+        buttons.clear()
+        directions.clear()
+        if (stickDown) InputInjector.touchUp(0)
+        stickDown = false
+    }
+
+    private companion object {
+        val WASD = setOf(KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_D)
     }
 }

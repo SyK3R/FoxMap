@@ -7,32 +7,21 @@ import android.util.Log
 import com.syker.foxmap.BuildConfig
 import rikka.shizuku.Shizuku
 
-/**
- * Lado "cliente" (processo normal do app) da conexão com o
- * FoxMapInputService privilegiado. Faz o bind via Shizuku e expõe métodos
- * simples que o resto do app (engine de mapeamento) chama sem precisar
- * saber que por baixo existe um processo shell separado.
- */
 object InputInjector {
 
-    private const val TAG = "InputInjector"
-
     private var remote: IFoxMapInputService? = null
-    private var connecting = false
 
-    private val userServiceArgs = Shizuku.UserServiceArgs(
+    private val args = Shizuku.UserServiceArgs(
         ComponentName(BuildConfig.APPLICATION_ID, FoxMapInputService::class.java.name)
     )
         .daemon(false)
         .processNameSuffix("input_service")
         .debuggable(BuildConfig.DEBUG)
-        .version(1)
+        .version(2)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             remote = IFoxMapInputService.Stub.asInterface(binder)
-            connecting = false
-            Log.i(TAG, "Conectado ao FoxMapInputService (versão=${remote?.version})")
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -40,46 +29,36 @@ object InputInjector {
         }
     }
 
-    val isReady: Boolean
-        get() = remote != null
-
     fun connect() {
-        if (isReady || connecting) return
-        connecting = true
-        Shizuku.bindUserService(userServiceArgs, connection)
+        if (remote != null) return
+        try {
+            Shizuku.bindUserService(args, connection)
+        } catch (t: Throwable) {
+            Log.w("InputInjector", "Shizuku indisponível", t)
+        }
     }
 
     fun disconnect() {
         try {
-            remote?.destroy()
+            Shizuku.unbindUserService(args, connection, true)
         } catch (_: Throwable) {
-            // processo remoto já pode ter morrido
         }
-        Shizuku.unbindUserService(userServiceArgs, connection, true)
         remote = null
     }
 
-    fun tap(x: Int, y: Int) = safeCall { tap(x, y) }
+    fun touchDown(id: Int, x: Int, y: Int) = call { it.touchDown(id, x, y) }
 
-    fun touchDown(pointerId: Int, x: Int, y: Int) = safeCall { touchDown(pointerId, x, y) }
+    fun touchMove(id: Int, x: Int, y: Int) = call { it.touchMove(id, x, y) }
 
-    fun touchMove(pointerId: Int, x: Int, y: Int) = safeCall { touchMove(pointerId, x, y) }
+    fun touchUp(id: Int) = call { it.touchUp(id) }
 
-    fun touchUp(pointerId: Int) = safeCall { touchUp(pointerId) }
-
-    fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int) =
-        safeCall { swipe(x1, y1, x2, y2, durationMs) }
-
-    private inline fun safeCall(block: IFoxMapInputService.() -> Unit) {
-        val service = remote
-        if (service == null) {
-            Log.w(TAG, "InputInjector chamado antes de conectar ao Shizuku UserService")
-            return
-        }
+    private fun call(block: (IFoxMapInputService) -> Unit) {
+        val service = remote ?: return connect()
         try {
-            service.block()
+            block(service)
         } catch (t: Throwable) {
-            Log.e(TAG, "Erro ao enviar comando de input", t)
+            remote = null
+            Log.e("InputInjector", "Erro ao enviar toque", t)
         }
     }
 }

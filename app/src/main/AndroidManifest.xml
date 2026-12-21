@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-
-    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"
@@ -25,6 +25,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Serviço de acessibilidade: único jeito, sem root, de interceptar
+             eventos de teclado físico antes que o sistema os entregue ao app
+             em primeiro plano (FLAG_REQUEST_FILTER_KEY_EVENTS). -->
         <service
             android:name=".service.KeyCaptureAccessibilityService"
             android:exported="true"
@@ -38,15 +41,9 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <service
-            android:name=".service.OverlayButtonService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="input_remapping_overlay" />
-        </service>
-
+        <!-- Receiver padrão exigido pelo Shizuku para apps que usam a API via
+             broadcast (necessário em dispositivos sem o app Shizuku mais
+             recente / fallback de binder). -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

@@ -111,7 +111,6 @@ class MainActivity : AppCompatActivity() {
                     else -> "Shizuku pronto."
                 }
             )
-            append(if (Settings.canDrawOverlays(this@MainActivity)) " Sobreposição OK." else " Falta permitir sobreposição.")
         }
     }
 

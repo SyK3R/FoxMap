@@ -1,9 +1,9 @@
 package com.syker.foxmap.mapping
 
+/** radius = 0: botão de uma tecla. radius > 0: analógico WASD centrado em (x, y). */
 data class KeyMapping(
-    val keyCode: Int,
-    val x: Int,
-    val y: Int,
-    val hold: Boolean = true,
-    val label: String = ""
+    var keyCode: Int,
+    var x: Int,
+    var y: Int,
+    var radius: Int = 0
 )
