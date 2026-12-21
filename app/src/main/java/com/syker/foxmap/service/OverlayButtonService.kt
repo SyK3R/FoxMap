@@ -52,7 +52,7 @@ class OverlayButtonService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        windowManager = getSystemService(WINDOW_MANAGER_SERVICE) as WindowManager
+        windowManager = getSystemService(android.content.Context.WINDOW_SERVICE) as WindowManager
         createChannelIfNeeded()
         startForeground(NOTIFICATION_ID, buildNotification())
         ActiveGameState.addListener(stateListener)
