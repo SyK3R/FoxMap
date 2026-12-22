@@ -11,7 +11,7 @@ import com.syker.foxmap.mapping.KeyToTouchEngine
 
 class KeyCaptureAccessibilityService : AccessibilityService() {
 
-    private val engine = KeyToTouchEngine()
+    private val engine by lazy { KeyToTouchEngine(applicationInfo.nativeLibraryDir + "/libmousegrab.so") }
     private var overlay: MapperOverlay? = null
 
     override fun onServiceConnected() {

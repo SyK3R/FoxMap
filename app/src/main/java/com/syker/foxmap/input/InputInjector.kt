@@ -17,7 +17,7 @@ object InputInjector {
         .daemon(false)
         .processNameSuffix("input_service")
         .debuggable(BuildConfig.DEBUG)
-        .version(2)
+        .version(3)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -51,6 +51,11 @@ object InputInjector {
     fun touchMove(id: Int, x: Int, y: Int) = call { it.touchMove(id, x, y) }
 
     fun touchUp(id: Int) = call { it.touchUp(id) }
+
+    fun aimStart(helper: String, x: Int, y: Int, percent: Int, m1x: Int, m1y: Int, m2x: Int, m2y: Int) =
+        call { it.aimStart(helper, x, y, percent, m1x, m1y, m2x, m2y) }
+
+    fun aimStop() = call { it.aimStop() }
 
     private fun call(block: (IFoxMapInputService) -> Unit) {
         val service = remote ?: return connect()

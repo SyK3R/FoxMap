@@ -94,6 +94,7 @@ class MapperOverlay(
                     if (moved) {
                         layout.x = startX + dx
                         layout.y = startY + dy
+                        service.resources.displayMetrics.let { layout.x = layout.x.coerceIn(0, it.widthPixels - dp(48)); layout.y = layout.y.coerceIn(0, it.heightPixels - dp(48)) }
                         windows.updateViewLayout(v, layout)
                     }
                 }
@@ -138,6 +139,15 @@ class MapperOverlay(
             selected = draft.firstOrNull { it.radius > 0 }
             if (selected == null) add(dp(70))
         }
+        button("+ Mira") {
+            selected = draft.firstOrNull { it.radius < 0 }
+            if (selected == null) {
+                add(-100)
+                selected?.keyCode = KeyEvent.KEYCODE_GRAVE
+            }
+        }
+        button("+ M1") { addMouse(-1) }
+        button("+ M2") { addMouse(-2) }
         button("−") { resize(-dp(10)) }
         button("+") { resize(dp(10)) }
         button("Excluir") {
@@ -168,7 +178,16 @@ class MapperOverlay(
         selected = mapping
     }
 
+    private fun addMouse(code: Int) {
+        selected = draft.firstOrNull { it.radius == 0 && it.keyCode == code }
+        if (selected == null) {
+            add(0)
+            selected?.keyCode = code
+        }
+    }
+
     private fun resize(delta: Int) {
+        selected?.takeIf { it.radius < 0 }?.let { it.radius = (it.radius - if (delta > 0) 10 else -10).coerceIn(-300, -20) }
         selected?.takeIf { it.radius > 0 }?.let { it.radius = (it.radius + delta).coerceIn(dp(30), dp(200)) }
     }
 
@@ -197,8 +216,8 @@ class MapperOverlay(
             key == KeyEvent.KEYCODE_VOLUME_UP || key == KeyEvent.KEYCODE_VOLUME_DOWN
         ) return false
         val target = selected
-        if (event.action == KeyEvent.ACTION_DOWN && target != null && target.radius == 0) {
-            draft.removeAll { it !== target && it.radius == 0 && it.keyCode == key }
+        if (event.action == KeyEvent.ACTION_DOWN && target != null && target.radius <= 0 && target.keyCode >= 0) {
+            draft.removeAll { it !== target && it.radius <= 0 && it.keyCode == key }
             target.keyCode = key
             canvasView?.invalidate()
         }
@@ -236,8 +255,13 @@ class MapperOverlay(
                     canvas.drawText("A", x - edge, y + dp(5), paint)
                     canvas.drawText("D", x + edge, y + dp(5), paint)
                 } else {
-                    val label = if (m.keyCode == KeyEvent.KEYCODE_UNKNOWN) "?"
-                    else KeyEvent.keyCodeToString(m.keyCode).removePrefix("KEYCODE_")
+                    val name = when (m.keyCode) {
+                        KeyEvent.KEYCODE_UNKNOWN -> "?"
+                        -1 -> "M1"
+                        -2 -> "M2"
+                        else -> KeyEvent.keyCodeToString(m.keyCode).removePrefix("KEYCODE_")
+                    }
+                    val label = if (m.radius < 0) "Mira $name ${-m.radius}%" else name
                     canvas.drawText(label, x, y + dp(5), paint)
                 }
             }

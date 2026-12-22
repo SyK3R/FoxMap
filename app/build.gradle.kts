@@ -4,6 +4,9 @@ plugins {
 }
 
 android {
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
+    defaultConfig { externalNativeBuild { cmake { targets += "mousegrab" } } }
+    packaging { jniLibs { useLegacyPackaging = true } }
     namespace = "com.syker.foxmap"
     compileSdk = 34
 

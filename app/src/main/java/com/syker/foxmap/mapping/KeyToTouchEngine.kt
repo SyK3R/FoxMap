@@ -3,7 +3,9 @@ package com.syker.foxmap.mapping
 import android.view.KeyEvent
 import com.syker.foxmap.input.InputInjector
 
-class KeyToTouchEngine {
+class KeyToTouchEngine(private val helper: String) {
+
+    private var aiming = false
 
     private var profile: GameProfile? = null
     private val buttons = mutableMapOf<Int, Int>() // tecla -> id do dedo
@@ -19,6 +21,12 @@ class KeyToTouchEngine {
         val mappings = profile?.mappings ?: return false
         val key = event.keyCode
         val down = event.action == KeyEvent.ACTION_DOWN
+
+        val aim = mappings.firstOrNull { it.radius < 0 && it.keyCode == key }
+        if (aim != null) {
+            if (down && event.repeatCount == 0) toggleAim(aim, mappings)
+            return true
+        }
 
         val stick = mappings.firstOrNull { it.radius > 0 }
         if (stick != null && key in WASD) {
@@ -38,6 +46,17 @@ class KeyToTouchEngine {
             buttons.remove(key)?.let { InputInjector.touchUp(it) }
         }
         return true
+    }
+
+    private fun toggleAim(aim: KeyMapping, mappings: List<KeyMapping>) {
+        aiming = !aiming
+        if (!aiming) return InputInjector.aimStop()
+        val m1 = mappings.firstOrNull { it.radius == 0 && it.keyCode == -1 }
+        val m2 = mappings.firstOrNull { it.radius == 0 && it.keyCode == -2 }
+        InputInjector.aimStart(
+            helper, aim.x, aim.y, -aim.radius,
+            m1?.x ?: -1, m1?.y ?: -1, m2?.x ?: -1, m2?.y ?: -1
+        )
     }
 
     private fun moveStick(stick: KeyMapping) {
@@ -63,6 +82,8 @@ class KeyToTouchEngine {
     }
 
     fun releaseAll() {
+        if (aiming) InputInjector.aimStop()
+        aiming = false
         buttons.values.forEach { InputInjector.touchUp(it) }
         buttons.clear()
         directions.clear()

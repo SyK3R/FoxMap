@@ -5,6 +5,8 @@ import android.util.Log
 import android.view.InputDevice
 import android.view.InputEvent
 import android.view.MotionEvent
+import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.system.exitProcess
 
 /** Roda no processo shell do Shizuku e injeta multitoque direto no sistema. */
@@ -53,7 +55,72 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         pointers.remove(id)
     }
 
+    private var helper: Process? = null
+
+    @Synchronized
+    override fun aimStart(helper: String, x: Int, y: Int, percent: Int, m1x: Int, m1y: Int, m2x: Int, m2y: Int) {
+        aimStop()
+        val process = try {
+            ProcessBuilder(helper).start()
+        } catch (t: Throwable) {
+            Log.e("FoxMapInput", "Falha ao capturar o mouse", t)
+            return
+        }
+        this.helper = process
+        thread {
+            var fx = x.toFloat()
+            var fy = y.toFloat()
+            var aiming = false
+            try {
+                process.inputStream.bufferedReader().forEachLine { line ->
+                    val (type, a, b) = line.split(" ")
+                    synchronized(this) {
+                        if (this.helper !== process) return@synchronized
+                        if (type == "M") {
+                            fx += a.toInt() * percent / 100f
+                            fy += b.toInt() * percent / 100f
+                            // Perto do limite: solta o dedo e recomeça no centro
+                            if (abs(fx - x) > 350 || abs(fy - y) > 300) {
+                                touchUp(10)
+                                aiming = false
+                                fx = x + a.toInt() * percent / 100f
+                                fy = y + b.toInt() * percent / 100f
+                            }
+                            if (!aiming) {
+                                touchDown(10, x, y)
+                                aiming = true
+                            }
+                            touchMove(10, fx.toInt(), fy.toInt())
+                        } else {
+                            val id = if (type == "L") 11 else 12
+                            val tx = if (type == "L") m1x else m2x
+                            val ty = if (type == "L") m1y else m2y
+                            if (a == "1" && tx >= 0) touchDown(id, tx, ty) else if (a == "0") touchUp(id)
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                Log.w("FoxMapInput", "Leitura do mouse encerrada", t)
+            }
+        }
+    }
+
+    @Synchronized
+    override fun aimStop() {
+        val process = helper ?: return
+        helper = null
+        try {
+            process.outputStream.close() // o ajudante percebe e solta o mouse
+        } catch (_: Exception) {
+        }
+        process.destroy()
+        touchUp(10)
+        touchUp(11)
+        touchUp(12)
+    }
+
     override fun destroy() {
+        aimStop()
         exitProcess(0)
     }
 
