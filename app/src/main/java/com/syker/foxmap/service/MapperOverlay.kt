@@ -229,7 +229,7 @@ class MapperOverlay(
         override fun onDraw(canvas: Canvas) {
             getLocationOnScreen(origin)
             canvas.drawColor(Color.argb(90, 0, 0, 0))
-            draft.forEach { m ->
+            draft.sortedByDescending { it.radius }.forEach { m ->
                 val x = (m.x - origin[0]).toFloat()
                 val y = (m.y - origin[1]).toFloat()
                 val radius = if (m.radius > 0) m.radius.toFloat() else dp(24).toFloat()
@@ -269,9 +269,10 @@ class MapperOverlay(
             val y = event.rawY.toInt()
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    dragging = draft.lastOrNull {
-                        hypot((it.x - x).toFloat(), (it.y - y).toFloat()) <= maxOf(it.radius, dp(28))
-                    }
+                    // Botões têm prioridade sobre o círculo do WASD; entre eles, vence o mais próximo
+                    fun dist(m: KeyMapping) = hypot((m.x - x).toFloat(), (m.y - y).toFloat())
+                    dragging = draft.filter { it.radius <= 0 && dist(it) <= dp(28) }.minByOrNull(::dist)
+                        ?: draft.lastOrNull { it.radius > 0 && dist(it) <= it.radius }
                     selected = dragging
                 }
                 MotionEvent.ACTION_MOVE -> dragging?.let {
