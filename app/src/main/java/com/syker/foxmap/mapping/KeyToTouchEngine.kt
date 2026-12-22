@@ -9,13 +9,10 @@ class KeyToTouchEngine(private val helper: String) {
     private val buttons = mutableMapOf<Int, Int>() // tecla -> id do dedo
     private val directions = mutableSetOf<Int>()
     private var stickDown = false
-    var paused = false
-        private set
     private var aiming = false // mouse preso na mira
 
     fun setProfile(newProfile: GameProfile?) {
         releaseAll()
-        paused = false
         profile = newProfile
     }
 
@@ -23,21 +20,6 @@ class KeyToTouchEngine(private val helper: String) {
         val mappings = profile?.mappings ?: return false
         val key = event.keyCode
         val down = event.action == KeyEvent.ACTION_DOWN
-
-        if (paused) {
-            // solta o que ainda estava apertado; o resto vai direto para o chat
-            if (!down) buttons.remove(key)?.let {
-                InputInjector.touchUp(it)
-                return true
-            }
-            if (down && (key == KeyEvent.KEYCODE_ENTER || key == KeyEvent.KEYCODE_NUMPAD_ENTER ||
-                    key == KeyEvent.KEYCODE_ESCAPE)
-            ) {
-                paused = false
-                if (aiming) startAim()
-            }
-            return false
-        }
 
         // tecla da câmera (padrão `) alterna entre cursor e mira
         if (mappings.any { it.radius < 0 && it.keyCode == key }) {
@@ -61,14 +43,6 @@ class KeyToTouchEngine(private val helper: String) {
                 val id = (1..9).firstOrNull { it !in buttons.values } ?: return true
                 buttons[key] = id
                 InputInjector.touchDown(id, mapping.x, mapping.y)
-                if (mapping.chat) {
-                    // solta o analógico antes de digitar
-                    directions.clear()
-                    if (stickDown) InputInjector.touchUp(0)
-                    stickDown = false
-                    paused = true
-                    InputInjector.aimStop()
-                }
             }
         } else {
             buttons.remove(key)?.let { InputInjector.touchUp(it) }
@@ -101,6 +75,11 @@ class KeyToTouchEngine(private val helper: String) {
             stick.x + (dx * stick.radius * length).toInt(),
             stick.y + (dy * stick.radius * length).toInt()
         )
+    }
+
+    /** Há um campo de texto aberto: solta tudo, para a tecla só escrever. */
+    fun onTyping() {
+        if (aiming || stickDown || buttons.isNotEmpty()) releaseAll()
     }
 
     fun releaseAll() {

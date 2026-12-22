@@ -5,7 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
-import android.widget.Toast
+import android.view.accessibility.AccessibilityNodeInfo
 import com.syker.foxmap.input.InputInjector
 import com.syker.foxmap.mapping.GameProfileStore
 import com.syker.foxmap.mapping.KeyToTouchEngine
@@ -24,14 +24,14 @@ class KeyCaptureAccessibilityService : AccessibilityService() {
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val ui = overlay ?: return false
         if (ui.isEditing) return ui.onKey(event)
-        val wasPaused = engine.paused
-        val handled = engine.onKey(event)
-        if (engine.paused != wasPaused) {
-            val text = if (engine.paused) "Chat: teclas pausadas (Enter volta)" else "Teclas ativas"
-            Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+        if (isTyping()) {
+            engine.onTyping()
+            return false
         }
-        return handled
+        return engine.onKey(event)
     }
+
+    private fun isTyping() = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.isEditable == true
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return

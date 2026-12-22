@@ -139,20 +139,6 @@ class MapperOverlay(
             selected = draft.firstOrNull { it.radius > 0 }
             if (selected == null) add(dp(70))
         }
-        button("+ Câmera") {
-            selected = draft.firstOrNull { it.radius < 0 }
-            if (selected == null) {
-                add(-100)
-                selected?.keyCode = KeyEvent.KEYCODE_GRAVE
-            }
-        }
-        button("+ Chat") {
-            selected = draft.firstOrNull { it.chat }
-            if (selected == null) {
-                add(0)
-                selected?.chat = true
-            }
-        }
         button("−") { resize(-dp(10)) }
         button("+") { resize(dp(10)) }
         button("Excluir") {
