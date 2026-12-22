@@ -67,6 +67,9 @@ object InputInjector {
         }, 800)
     }
 
+    fun status(): String =
+        runCatching { remote?.status() }.getOrNull() ?: "Falha: Shizuku não conectado"
+
     fun aimStop() {
         camera = null
         call { it.aimStop() }

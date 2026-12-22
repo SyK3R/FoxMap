@@ -16,6 +16,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import com.syker.foxmap.input.InputInjector
 import com.syker.foxmap.mapping.GameProfile
 import com.syker.foxmap.mapping.GameProfileStore
 import com.syker.foxmap.mapping.KeyMapping
@@ -111,8 +112,11 @@ class MapperOverlay(
         bubble = null
     }
 
+    private var mouseStatus = ""
+
     private fun openEditor() {
         val current = profile ?: return
+        mouseStatus = InputInjector.status() // lê antes de soltar o mouse
         onProfileChanged(null) // solta os toques enquanto edita
         draft = current.mappings.map { it.copy() }.toMutableList()
         selected = null
@@ -147,6 +151,7 @@ class MapperOverlay(
         }
         button("Salvar") { close(save = true) }
         button("Sair") { close(save = false) }
+        button(mouseStatus) {}
         root.addView(
             bar,
             FrameLayout.LayoutParams(
