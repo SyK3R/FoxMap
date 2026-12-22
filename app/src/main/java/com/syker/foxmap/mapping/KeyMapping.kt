@@ -6,5 +6,6 @@ data class KeyMapping(
     var keyCode: Int,
     var x: Int,
     var y: Int,
-    var radius: Int = 0
+    var radius: Int = 0,
+    var chat: Boolean = false // abre o chat e pausa as teclas até Enter/Esc
 )

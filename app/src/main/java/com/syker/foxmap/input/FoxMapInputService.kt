@@ -32,6 +32,7 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
     override fun touchDown(id: Int, x: Int, y: Int) {
         if (pointers.containsKey(id)) return
         pointers[id] = x.toFloat() to y.toFloat()
+        tellHelper()
         if (pointers.size == 1) {
             downTime = SystemClock.uptimeMillis()
             send(MotionEvent.ACTION_DOWN, 0)
@@ -53,6 +54,7 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         if (pointers.size == 1) send(MotionEvent.ACTION_UP, 0)
         else send(MotionEvent.ACTION_POINTER_UP, pointers.keys.indexOf(id))
         pointers.remove(id)
+        tellHelper()
     }
 
     private var helper: Process? = null
@@ -67,6 +69,7 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
             return
         }
         this.helper = process
+        tellHelper()
         thread {
             var fx = x.toFloat()
             var fy = y.toFloat()
@@ -122,6 +125,15 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
     override fun destroy() {
         aimStop()
         exitProcess(0)
+    }
+
+    private fun tellHelper() {
+        val out = helper?.outputStream ?: return
+        try {
+            out.write(if (pointers.keys.any { it < 10 }) '1'.code else '0'.code)
+            out.flush()
+        } catch (_: Exception) {
+        }
     }
 
     private fun send(action: Int, index: Int) {

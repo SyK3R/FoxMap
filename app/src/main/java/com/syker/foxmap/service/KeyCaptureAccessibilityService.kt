@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
 import com.syker.foxmap.input.InputInjector
 import com.syker.foxmap.mapping.GameProfileStore
 import com.syker.foxmap.mapping.KeyToTouchEngine
@@ -22,7 +23,14 @@ class KeyCaptureAccessibilityService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val ui = overlay ?: return false
-        return if (ui.isEditing) ui.onKey(event) else engine.onKey(event)
+        if (ui.isEditing) return ui.onKey(event)
+        val wasPaused = engine.paused
+        val handled = engine.onKey(event)
+        if (engine.paused != wasPaused) {
+            val text = if (engine.paused) "Chat: teclas pausadas (Enter volta)" else "Teclas ativas"
+            Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+        }
+        return handled
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

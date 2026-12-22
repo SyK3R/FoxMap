@@ -146,6 +146,13 @@ class MapperOverlay(
                 selected?.keyCode = KeyEvent.KEYCODE_GRAVE
             }
         }
+        button("+ Chat") {
+            selected = draft.firstOrNull { it.chat }
+            if (selected == null) {
+                add(0)
+                selected?.chat = true
+            }
+        }
         button("−") { resize(-dp(10)) }
         button("+") { resize(dp(10)) }
         button("Excluir") {
@@ -251,7 +258,7 @@ class MapperOverlay(
                         -2 -> "M2"
                         else -> KeyEvent.keyCodeToString(m.keyCode).removePrefix("KEYCODE_")
                     }
-                    val label = if (m.radius < 0) "Câmera ${-m.radius}%" else name
+                    val label = if (m.radius < 0) "Câmera ${-m.radius}%" else if (m.chat) "Chat $name" else name
                     canvas.drawText(label, x, y + dp(5), paint)
                 }
             }

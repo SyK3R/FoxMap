@@ -9,9 +9,12 @@ class KeyToTouchEngine(private val helper: String) {
     private val buttons = mutableMapOf<Int, Int>() // tecla -> id do dedo
     private val directions = mutableSetOf<Int>()
     private var stickDown = false
+    var paused = false
+        private set
 
     fun setProfile(newProfile: GameProfile?) {
         releaseAll()
+        paused = false
         profile = newProfile
         newProfile?.mappings?.firstOrNull { it.radius < 0 }?.let {
             InputInjector.aimStart(helper, it.x, it.y, -it.radius)
@@ -22,6 +25,18 @@ class KeyToTouchEngine(private val helper: String) {
         val mappings = profile?.mappings ?: return false
         val key = event.keyCode
         val down = event.action == KeyEvent.ACTION_DOWN
+
+        if (paused) {
+            // solta o que ainda estava apertado; o resto vai direto para o chat
+            if (!down) buttons.remove(key)?.let {
+                InputInjector.touchUp(it)
+                return true
+            }
+            if (down && (key == KeyEvent.KEYCODE_ENTER || key == KeyEvent.KEYCODE_NUMPAD_ENTER ||
+                    key == KeyEvent.KEYCODE_ESCAPE)
+            ) paused = false
+            return false
+        }
 
         val stick = mappings.firstOrNull { it.radius > 0 }
         if (stick != null && key in WASD) {
@@ -36,6 +51,13 @@ class KeyToTouchEngine(private val helper: String) {
                 val id = (1..9).firstOrNull { it !in buttons.values } ?: return true
                 buttons[key] = id
                 InputInjector.touchDown(id, mapping.x, mapping.y)
+                if (mapping.chat) {
+                    // solta o analógico antes de digitar
+                    directions.clear()
+                    if (stickDown) InputInjector.touchUp(0)
+                    stickDown = false
+                    paused = true
+                }
             }
         } else {
             buttons.remove(key)?.let { InputInjector.touchUp(it) }

@@ -56,9 +56,14 @@ int main(void) {
     if (ioctl(fd, EVIOCGRAB, 1) < 0) return 3;
 
     struct pollfd p[2] = {{fd, POLLIN, 0}, {0, POLLIN, 0}};
-    int dx = 0, dy = 0, held = 0;
+    int dx = 0, dy = 0, held = 0, frozen = 0;
     while (poll(p, 2, -1) > 0) {
-        if (p[1].revents) break;
+        if (p[1].revents) { /* o app avisa: '1' há tecla segurando um toque, '0' não há */
+            char c;
+            if (read(0, &c, 1) != 1) break;
+            frozen = c == '1';
+        }
+        if (!p[0].revents) continue;
         struct input_event e;
         if (read(fd, &e, sizeof e) != sizeof e) break;
         if (e.type == EV_KEY && e.code == BTN_RIGHT) {
@@ -68,6 +73,8 @@ int main(void) {
             dx += e.value;
         } else if (held && e.type == EV_REL && e.code == REL_Y) {
             dy += e.value;
+        } else if (frozen && e.type == EV_REL && (e.code == REL_X || e.code == REL_Y)) {
+            /* mexer o mouse agora cancelaria o toque do analógico */
         } else if (e.type == EV_KEY || e.type == EV_REL || e.type == EV_SYN) {
             if (write(out, &e, sizeof e) < 0) break;
         }
