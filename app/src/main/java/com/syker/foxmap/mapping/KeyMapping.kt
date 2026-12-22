@@ -7,5 +7,6 @@ data class KeyMapping(
     var x: Int,
     var y: Int,
     var radius: Int = 0,
-    var chat: Boolean = false // abre o chat e pausa as teclas até Enter/Esc
+    var chat: Boolean = false, // abre o chat e pausa as teclas até Enter/Esc
+    var size: Int = 0 // raio do botão no editor, em px; 0 = padrão
 )

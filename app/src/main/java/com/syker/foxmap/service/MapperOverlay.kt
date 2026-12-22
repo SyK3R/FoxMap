@@ -169,7 +169,12 @@ class MapperOverlay(
         selected = mapping
     }
 
+    private fun buttonRadius(m: KeyMapping) = if (m.size > 0) m.size else dp(24)
+
     private fun resize(delta: Int) {
+        selected?.takeIf { it.radius == 0 }?.let {
+            it.size = (buttonRadius(it) + if (delta > 0) dp(4) else -dp(4)).coerceIn(dp(12), dp(48))
+        }
         selected?.takeIf { it.radius < 0 }?.let { it.radius = (it.radius - if (delta > 0) 10 else -10).coerceIn(-300, -20) }
         selected?.takeIf { it.radius > 0 }?.let { it.radius = (it.radius + delta).coerceIn(dp(30), dp(200)) }
     }
@@ -218,7 +223,7 @@ class MapperOverlay(
             draft.sortedByDescending { it.radius }.forEach { m ->
                 val x = (m.x - origin[0]).toFloat()
                 val y = (m.y - origin[1]).toFloat()
-                val radius = if (m.radius > 0) m.radius.toFloat() else dp(24).toFloat()
+                val radius = if (m.radius > 0) m.radius.toFloat() else buttonRadius(m).toFloat()
                 paint.style = Paint.Style.FILL
                 paint.color = Color.argb(if (m.radius > 0) 110 else 200, 255, 87, 34)
                 canvas.drawCircle(x, y, radius, paint)
@@ -230,7 +235,7 @@ class MapperOverlay(
                 paint.style = Paint.Style.FILL
                 paint.color = Color.WHITE
                 paint.textAlign = Paint.Align.CENTER
-                paint.textSize = dp(14).toFloat()
+                paint.textSize = if (m.radius == 0) minOf(dp(14).toFloat(), radius * 0.7f) else dp(14).toFloat()
                 if (m.radius > 0) {
                     val edge = radius - dp(16)
                     canvas.drawText("W", x, y - edge + dp(5), paint)
@@ -257,7 +262,7 @@ class MapperOverlay(
                 MotionEvent.ACTION_DOWN -> {
                     // Botões têm prioridade sobre o círculo do WASD; entre eles, vence o mais próximo
                     fun dist(m: KeyMapping) = hypot((m.x - x).toFloat(), (m.y - y).toFloat())
-                    dragging = draft.filter { it.radius <= 0 && dist(it) <= dp(28) }.minByOrNull(::dist)
+                    dragging = draft.filter { it.radius <= 0 && dist(it) <= maxOf(buttonRadius(it), dp(20)) }.minByOrNull(::dist)
                         ?: draft.lastOrNull { it.radius > 0 && dist(it) <= it.radius }
                     selected = dragging
                 }
