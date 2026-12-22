@@ -20,11 +20,13 @@ class KeyCaptureAccessibilityService : AccessibilityService() {
         }
     }
     private var overlay: MapperOverlay? = null
+    private var cursor: CursorOverlay? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         overlay = MapperOverlay(this) { profile -> engine.setProfile(profile) }
         InputInjector.connect()
+        cursor = CursorOverlay(this).also { it.start() }
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -67,6 +69,8 @@ class KeyCaptureAccessibilityService : AccessibilityService() {
         engine.releaseAll()
         overlay?.show(null)
         overlay = null
+        cursor?.stop()
+        cursor = null
         InputInjector.disconnect()
         return super.onUnbind(intent)
     }

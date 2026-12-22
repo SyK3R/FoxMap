@@ -97,8 +97,12 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         aimStop()
         grabbed = 0
         error = ""
-        width = tapX * 2
-        height = tapY * 2
+        if (width == 0) {
+            width = tapX * 2
+            height = tapY * 2
+            cursorX = tapX.toFloat()
+            cursorY = tapY.toFloat()
+        }
         val process = try {
             ProcessBuilder(helper).start()
         } catch (t: Throwable) {
@@ -132,14 +136,7 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         when (type) {
             "G" -> grabbed = a
             "L" -> button(MotionEvent.BUTTON_PRIMARY, a == 1)
-            "R" -> {
-                // o cursor do Android fica parado onde está; o arrasto parte do centro
-                if (a == 1 && buttonState == 0) {
-                    cursorX = width / 2f
-                    cursorY = height / 2f
-                }
-                button(MotionEvent.BUTTON_SECONDARY, a == 1)
-            }
+            "R" -> button(MotionEvent.BUTTON_SECONDARY, a == 1)
             "W" -> mouse(MotionEvent.ACTION_SCROLL, scroll = a.toFloat())
             "M" -> {
                 val dx = a * SPEED
@@ -165,9 +162,6 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
             if (buttonState == 0) {
                 virtualX = cursorX
                 virtualY = cursorY
-                // avisa a nova posição antes de apertar, senão o salto vira giro de câmera
-                mouse(MotionEvent.ACTION_HOVER_MOVE)
-                SystemClock.sleep(30)
                 mouseDownTime = SystemClock.uptimeMillis()
                 buttonState = button
                 mouse(MotionEvent.ACTION_DOWN)
@@ -182,6 +176,7 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
                 mouse(MotionEvent.ACTION_UP)
                 virtualX = cursorX
                 virtualY = cursorY
+                mouse(MotionEvent.ACTION_HOVER_MOVE)
             }
         }
     }

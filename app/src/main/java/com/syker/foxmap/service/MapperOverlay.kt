@@ -34,7 +34,6 @@ class MapperOverlay(
     private val windows = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val density = service.resources.displayMetrics.density
     private var bubble: View? = null
-
     private var editor: FrameLayout? = null
     private var canvasView: EditorView? = null
     private var draft = mutableListOf<KeyMapping>()
