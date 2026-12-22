@@ -18,7 +18,7 @@ object InputInjector {
         .daemon(false)
         .processNameSuffix("input_service")
         .debuggable(BuildConfig.DEBUG)
-        .version(5)
+        .version(6)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -54,8 +54,8 @@ object InputInjector {
 
     fun touchUp(id: Int) = call { it.touchUp(id) }
 
-    fun aimStart(helper: String, x: Int, y: Int, percent: Int) {
-        val start = { service: IFoxMapInputService -> service.aimStart(helper, x, y, percent) }
+    fun aimStart(helper: String, x: Int, y: Int, percent: Int, tapX: Int, tapY: Int) {
+        val start = { service: IFoxMapInputService -> service.aimStart(helper, x, y, percent, tapX, tapY) }
         camera = start // guardado caso o Shizuku ainda esteja conectando
         call(start)
     }

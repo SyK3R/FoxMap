@@ -60,7 +60,7 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
     private var helper: Process? = null
 
     @Synchronized
-    override fun aimStart(helper: String, x: Int, y: Int, percent: Int) {
+    override fun aimStart(helper: String, x: Int, y: Int, percent: Int, tapX: Int, tapY: Int) {
         aimStop()
         val process = try {
             ProcessBuilder(helper).start()
@@ -79,7 +79,9 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
                     val (type, a, b) = line.split(" ")
                     synchronized(this) {
                         if (this.helper !== process) return@synchronized
-                        if (type == "R") {
+                        if (type == "C") {
+                            if (a == "1") touchDown(11, tapX, tapY) else touchUp(11)
+                        } else if (type == "R") {
                             if (a == "0") {
                                 touchUp(10)
                                 aiming = false
@@ -120,6 +122,7 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         }
         process.destroy()
         touchUp(10)
+        touchUp(11)
     }
 
     override fun destroy() {

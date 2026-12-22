@@ -21,18 +21,21 @@ class KeyToTouchEngine(private val helper: String, private val screen: () -> Pai
         val key = event.keyCode
         val down = event.action == KeyEvent.ACTION_DOWN
 
-        // tecla da câmera (padrão `) alterna entre cursor e mira
-        val cameraKey = mappings.firstOrNull { it.radius < 0 }?.keyCode ?: KeyEvent.KEYCODE_GRAVE
-        if (key == cameraKey) {
-            if (down && event.repeatCount == 0) {
-                aiming = !aiming
-                if (aiming) startAim() else InputInjector.aimStop()
+        // segurar Alt esquerdo solta o cursor (menus); ao soltar, volta para a mira
+        if (key == KeyEvent.KEYCODE_ALT_LEFT) {
+            if (aiming && event.repeatCount == 0) {
+                if (down) InputInjector.aimStop() else startAim()
             }
             return true
         }
 
         val stick = mappings.firstOrNull { it.radius > 0 }
         if (stick != null && key in WASD) {
+            // o primeiro passo já prende o mouse na mira
+            if (down && !aiming) {
+                aiming = true
+                startAim()
+            }
             val changed = if (down) directions.add(key) else directions.remove(key)
             if (changed) moveStick(stick)
             return true
@@ -53,13 +56,13 @@ class KeyToTouchEngine(private val helper: String, private val screen: () -> Pai
 
     private fun startAim() {
         val camera = profile?.mappings?.firstOrNull { it.radius < 0 }
-        if (camera != null) {
-            InputInjector.aimStart(helper, camera.x, camera.y, -camera.radius)
-        } else {
-            // sem câmera salva: arrasta no lado direito da tela
-            val (width, height) = screen()
-            InputInjector.aimStart(helper, width * 7 / 10, height * 4 / 10, 100)
-        }
+        val (width, height) = screen()
+        // sem câmera salva: arrasta no lado direito da tela
+        val x = camera?.x ?: (width * 7 / 10)
+        val y = camera?.y ?: (height * 4 / 10)
+        val percent = camera?.let { -it.radius } ?: 100
+        // o clique esquerdo vira um toque no centro da tela
+        InputInjector.aimStart(helper, x, y, percent, width / 2, height / 2)
     }
 
     private fun moveStick(stick: KeyMapping) {

@@ -54,6 +54,8 @@ int main(void) {
                 dx += e.value;
             } else if (e.type == EV_REL && e.code == REL_Y) {
                 dy += e.value;
+            } else if (e.type == EV_KEY && e.code == BTN_LEFT && e.value < 2) {
+                printf("C %d 0\n", e.value);
             } else if (e.type == EV_SYN && (dx || dy)) {
                 printf("M %d %d\n", dx, dy);
                 dx = dy = 0;
