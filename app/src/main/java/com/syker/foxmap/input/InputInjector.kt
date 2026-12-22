@@ -10,6 +10,7 @@ import rikka.shizuku.Shizuku
 object InputInjector {
 
     private var remote: IFoxMapInputService? = null
+    private var camera: ((IFoxMapInputService) -> Unit)? = null
 
     private val args = Shizuku.UserServiceArgs(
         ComponentName(BuildConfig.APPLICATION_ID, FoxMapInputService::class.java.name)
@@ -17,11 +18,12 @@ object InputInjector {
         .daemon(false)
         .processNameSuffix("input_service")
         .debuggable(BuildConfig.DEBUG)
-        .version(3)
+        .version(4)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             remote = IFoxMapInputService.Stub.asInterface(binder)
+            camera?.let { call(it) }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -52,10 +54,16 @@ object InputInjector {
 
     fun touchUp(id: Int) = call { it.touchUp(id) }
 
-    fun aimStart(helper: String, x: Int, y: Int, percent: Int, m1x: Int, m1y: Int, m2x: Int, m2y: Int) =
-        call { it.aimStart(helper, x, y, percent, m1x, m1y, m2x, m2y) }
+    fun aimStart(helper: String, x: Int, y: Int, percent: Int) {
+        val start = { service: IFoxMapInputService -> service.aimStart(helper, x, y, percent) }
+        camera = start // guardado caso o Shizuku ainda esteja conectando
+        call(start)
+    }
 
-    fun aimStop() = call { it.aimStop() }
+    fun aimStop() {
+        camera = null
+        call { it.aimStop() }
+    }
 
     private fun call(block: (IFoxMapInputService) -> Unit) {
         val service = remote ?: return connect()

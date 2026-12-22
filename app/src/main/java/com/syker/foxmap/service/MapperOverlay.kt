@@ -139,15 +139,13 @@ class MapperOverlay(
             selected = draft.firstOrNull { it.radius > 0 }
             if (selected == null) add(dp(70))
         }
-        button("+ Mira") {
+        button("+ Câmera") {
             selected = draft.firstOrNull { it.radius < 0 }
             if (selected == null) {
                 add(-100)
                 selected?.keyCode = KeyEvent.KEYCODE_GRAVE
             }
         }
-        button("+ M1") { addMouse(-1) }
-        button("+ M2") { addMouse(-2) }
         button("−") { resize(-dp(10)) }
         button("+") { resize(dp(10)) }
         button("Excluir") {
@@ -178,14 +176,6 @@ class MapperOverlay(
         selected = mapping
     }
 
-    private fun addMouse(code: Int) {
-        selected = draft.firstOrNull { it.radius == 0 && it.keyCode == code }
-        if (selected == null) {
-            add(0)
-            selected?.keyCode = code
-        }
-    }
-
     private fun resize(delta: Int) {
         selected?.takeIf { it.radius < 0 }?.let { it.radius = (it.radius - if (delta > 0) 10 else -10).coerceIn(-300, -20) }
         selected?.takeIf { it.radius > 0 }?.let { it.radius = (it.radius + delta).coerceIn(dp(30), dp(200)) }
@@ -195,7 +185,7 @@ class MapperOverlay(
         val current = profile ?: return
         if (save) {
             current.mappings.clear()
-            current.mappings.addAll(draft.filter { it.radius > 0 || it.keyCode != KeyEvent.KEYCODE_UNKNOWN })
+            current.mappings.addAll(draft.filter { it.radius != 0 || it.keyCode > 0 })
             GameProfileStore.upsert(service.applicationContext, current)
         }
         closeEditor()
@@ -261,7 +251,7 @@ class MapperOverlay(
                         -2 -> "M2"
                         else -> KeyEvent.keyCodeToString(m.keyCode).removePrefix("KEYCODE_")
                     }
-                    val label = if (m.radius < 0) "Mira $name ${-m.radius}%" else name
+                    val label = if (m.radius < 0) "Câmera ${-m.radius}%" else name
                     canvas.drawText(label, x, y + dp(5), paint)
                 }
             }

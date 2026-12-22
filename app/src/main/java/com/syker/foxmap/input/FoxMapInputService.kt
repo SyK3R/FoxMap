@@ -58,7 +58,7 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
     private var helper: Process? = null
 
     @Synchronized
-    override fun aimStart(helper: String, x: Int, y: Int, percent: Int, m1x: Int, m1y: Int, m2x: Int, m2y: Int) {
+    override fun aimStart(helper: String, x: Int, y: Int, percent: Int) {
         aimStop()
         val process = try {
             ProcessBuilder(helper).start()
@@ -76,26 +76,28 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
                     val (type, a, b) = line.split(" ")
                     synchronized(this) {
                         if (this.helper !== process) return@synchronized
-                        if (type == "M") {
-                            fx += a.toInt() * percent / 100f
-                            fy += b.toInt() * percent / 100f
-                            // Perto do limite: solta o dedo e recomeça no centro
-                            if (abs(fx - x) > 350 || abs(fy - y) > 300) {
+                        if (type == "R") {
+                            if (a == "0") {
                                 touchUp(10)
                                 aiming = false
-                                fx = x + a.toInt() * percent / 100f
-                                fy = y + b.toInt() * percent / 100f
+                            }
+                        } else {
+                            val mx = a.toInt() * percent / 100f
+                            val my = b.toInt() * percent / 100f
+                            // Perto do limite: solta o dedo e recomeça no ponto da câmera
+                            if (abs(fx + mx - x) > 350 || abs(fy + my - y) > 300) {
+                                touchUp(10)
+                                aiming = false
                             }
                             if (!aiming) {
+                                fx = x.toFloat()
+                                fy = y.toFloat()
                                 touchDown(10, x, y)
                                 aiming = true
                             }
+                            fx += mx
+                            fy += my
                             touchMove(10, fx.toInt(), fy.toInt())
-                        } else {
-                            val id = if (type == "L") 11 else 12
-                            val tx = if (type == "L") m1x else m2x
-                            val ty = if (type == "L") m1y else m2y
-                            if (a == "1" && tx >= 0) touchDown(id, tx, ty) else if (a == "0") touchUp(id)
                         }
                     }
                 }
@@ -115,8 +117,6 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         }
         process.destroy()
         touchUp(10)
-        touchUp(11)
-        touchUp(12)
     }
 
     override fun destroy() {
