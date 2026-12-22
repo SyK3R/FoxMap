@@ -9,11 +9,11 @@ class KeyToTouchEngine(private val helper: String, private val screen: () -> Pai
     private val buttons = mutableMapOf<Int, Int>() // tecla -> id do dedo
     private val directions = mutableSetOf<Int>()
     private var stickDown = false
-    private var aiming = false // mouse preso na mira
 
     fun setProfile(newProfile: GameProfile?) {
         releaseAll()
         profile = newProfile
+        if (newProfile != null) startAim() // botão direito gira a câmera sem limite
     }
 
     fun onKey(event: KeyEvent): Boolean {
@@ -21,21 +21,8 @@ class KeyToTouchEngine(private val helper: String, private val screen: () -> Pai
         val key = event.keyCode
         val down = event.action == KeyEvent.ACTION_DOWN
 
-        // segurar Alt esquerdo solta o cursor (menus); ao soltar, volta para a mira
-        if (key == KeyEvent.KEYCODE_ALT_LEFT) {
-            if (aiming && event.repeatCount == 0) {
-                if (down) InputInjector.aimStop() else startAim()
-            }
-            return true
-        }
-
         val stick = mappings.firstOrNull { it.radius > 0 }
         if (stick != null && key in WASD) {
-            // o primeiro passo já prende o mouse na mira
-            if (down && !aiming) {
-                aiming = true
-                startAim()
-            }
             val changed = if (down) directions.add(key) else directions.remove(key)
             if (changed) moveStick(stick)
             return true
@@ -88,13 +75,14 @@ class KeyToTouchEngine(private val helper: String, private val screen: () -> Pai
     }
 
     /** Há um campo de texto aberto: solta tudo, para a tecla só escrever. */
-    fun onTyping() {
-        if (aiming || stickDown || buttons.isNotEmpty()) releaseAll()
-    }
+    fun onTyping() = releaseKeys()
 
     fun releaseAll() {
-        aiming = false
         InputInjector.aimStop()
+        releaseKeys()
+    }
+
+    private fun releaseKeys() {
         buttons.values.forEach { InputInjector.touchUp(it) }
         buttons.clear()
         directions.clear()

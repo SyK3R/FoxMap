@@ -67,6 +67,7 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         if (process != null && !process.isAlive) {
             return when (process.exitValue()) {
                 1 -> "Falha: nenhum mouse encontrado"
+                2 -> "Falha: não criou o mouse virtual"
                 3 -> "Falha: o Android não deixou prender o mouse"
                 else -> "Falha: captura encerrou (${process.exitValue()})"
             }
