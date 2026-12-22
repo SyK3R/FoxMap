@@ -22,7 +22,7 @@ object InputInjector {
         .daemon(false)
         .processNameSuffix("input_service")
         .debuggable(BuildConfig.DEBUG)
-        .version(8)
+        .version(9)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -69,6 +69,9 @@ object InputInjector {
 
     fun status(): String =
         runCatching { remote?.status() }.getOrNull() ?: "Falha: Shizuku não conectado"
+
+    fun cursor(width: Int, height: Int): IntArray? =
+        runCatching { remote?.cursor(width, height) }.getOrNull()
 
     fun aimStop() {
         camera = null

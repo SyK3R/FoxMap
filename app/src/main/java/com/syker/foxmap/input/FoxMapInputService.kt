@@ -75,11 +75,34 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         return "Falha: captura não iniciou $error"
     }
 
+    // setinha própria: o jogo nunca vê o mouse real
+    @Volatile private var width = 0
+    @Volatile private var height = 0
+    @Volatile private var cursorX = 0f
+    @Volatile private var cursorY = 0f
+
+    override fun cursor(screenWidth: Int, screenHeight: Int): IntArray {
+        if (screenWidth != width || screenHeight != height) {
+            width = screenWidth
+            height = screenHeight
+            cursorX = width / 2f
+            cursorY = height / 2f
+        }
+        if (grabbed == 0 || helper?.isAlive != true) return IntArray(0)
+        return intArrayOf(cursorX.toInt(), cursorY.toInt())
+    }
+
     @Synchronized
     override fun aimStart(helper: String, x: Int, y: Int, percent: Int, tapX: Int, tapY: Int) {
         aimStop()
         grabbed = 0
         error = ""
+        if (width == 0) {
+            width = tapX * 2
+            height = tapY * 2
+            cursorX = tapX.toFloat()
+            cursorY = tapY.toFloat()
+        }
         val process = try {
             ProcessBuilder(helper).start()
         } catch (t: Throwable) {
@@ -88,42 +111,56 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
             return
         }
         this.helper = process
-        tellHelper()
         thread {
-            var fx = x.toFloat()
-            var fy = y.toFloat()
-            var aiming = false
+            var originX = 0
+            var originY = 0
+            var fx = 0f
+            var fy = 0f
+            var looking = false // botão direito segurado
+            var dragging = false // dedo da câmera na tela
+            var clicking = false
             try {
                 process.inputStream.bufferedReader().forEachLine { line ->
                     val (type, a, b) = line.split(" ")
                     synchronized(this) {
                         if (this.helper !== process) return@synchronized
-                        if (type == "G") {
-                            grabbed = a.toInt()
-                        } else if (type == "C") {
-                            if (a == "1") touchDown(11, tapX, tapY) else touchUp(11)
-                        } else if (type == "R") {
-                            if (a == "0") {
-                                touchUp(10)
-                                aiming = false
+                        when (type) {
+                            "G" -> grabbed = a.toInt()
+                            "L" -> {
+                                clicking = a == "1"
+                                if (clicking) touchDown(11, cursorX.toInt(), cursorY.toInt()) else touchUp(11)
                             }
-                        } else {
-                            val mx = a.toInt() * percent / 100f
-                            val my = b.toInt() * percent / 100f
-                            // Perto do limite: solta o dedo e recomeça no ponto da câmera
-                            if (abs(fx + mx - x) > 350 || abs(fy + my - y) > 300) {
-                                touchUp(10)
-                                aiming = false
+                            "R" -> {
+                                looking = a == "1"
+                                if (!looking) {
+                                    touchUp(10)
+                                    dragging = false
+                                }
                             }
-                            if (!aiming) {
-                                fx = x.toFloat()
-                                fy = y.toFloat()
-                                touchDown(10, x, y)
-                                aiming = true
+                            "M" -> if (looking) {
+                                val mx = a.toInt() * percent / 100f
+                                val my = b.toInt() * percent / 100f
+                                // Perto do limite: solta o dedo e recomeça no ponto da câmera
+                                if (dragging && (abs(fx + mx - originX) > width / 5 || abs(fy + my - originY) > height / 4)) {
+                                    touchUp(10)
+                                    dragging = false
+                                }
+                                if (!dragging) {
+                                    originX = if (x < 0) width * 7 / 10 else x
+                                    originY = if (y < 0) height * 4 / 10 else y
+                                    fx = originX.toFloat()
+                                    fy = originY.toFloat()
+                                    touchDown(10, originX, originY)
+                                    dragging = true
+                                }
+                                fx += mx
+                                fy += my
+                                touchMove(10, fx.toInt(), fy.toInt())
+                            } else {
+                                cursorX = (cursorX + a.toInt()).coerceIn(0f, width - 1f)
+                                cursorY = (cursorY + b.toInt()).coerceIn(0f, height - 1f)
+                                if (clicking) touchMove(11, cursorX.toInt(), cursorY.toInt())
                             }
-                            fx += mx
-                            fy += my
-                            touchMove(10, fx.toInt(), fy.toInt())
                         }
                     }
                 }

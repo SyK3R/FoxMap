@@ -45,10 +45,9 @@ class KeyToTouchEngine(private val helper: String, private val screen: () -> Pai
         val camera = profile?.mappings?.firstOrNull { it.radius < 0 }
         val (width, height) = screen()
         // sem câmera salva: arrasta no lado direito da tela
-        val x = camera?.x ?: (width * 7 / 10)
-        val y = camera?.y ?: (height * 4 / 10)
+        val x = camera?.x ?: -1
+        val y = camera?.y ?: -1
         val percent = camera?.let { -it.radius } ?: 100
-        // o clique esquerdo vira um toque no centro da tela
         InputInjector.aimStart(helper, x, y, percent, width / 2, height / 2)
     }
 
