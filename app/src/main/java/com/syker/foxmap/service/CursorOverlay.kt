@@ -14,7 +14,10 @@ import android.view.WindowManager
 import com.syker.foxmap.input.InputInjector
 
 /** Desenha a setinha do FoxMap por cima do jogo enquanto o mouse está preso. */
-class CursorOverlay(private val service: AccessibilityService) {
+class CursorOverlay(
+    private val service: AccessibilityService,
+    private val isOnBubble: (Int, Int) -> Boolean
+) {
 
     private val windows = service.getSystemService(WindowManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -31,6 +34,10 @@ class CursorOverlay(private val service: AccessibilityService) {
         }
 
         override fun onDraw(canvas: Canvas) {
+            if (sword) {
+                drawSword(canvas)
+                return
+            }
             paint.style = Paint.Style.FILL
             paint.color = Color.WHITE
             canvas.drawPath(arrow, paint)
@@ -38,6 +45,43 @@ class CursorOverlay(private val service: AccessibilityService) {
             paint.strokeWidth = 2f
             paint.color = Color.BLACK
             canvas.drawPath(arrow, paint)
+        }
+    }
+
+    private var sword = false
+
+    // Espada em pixel art (desenho próprio); a ponta, no canto superior esquerdo, é o clique
+    private val pixels = listOf(
+        "OO..........",
+        "OWBO........",
+        ".OWBO.......",
+        "..OWBO......",
+        "...OWBO.....",
+        "....OWBO.O..",
+        ".....OWBOYO.",
+        "......OWYO..",
+        ".....OYYPO..",
+        "....OYO.ONO.",
+        ".....O...ONO",
+        "..........OY"
+    )
+    private val pixelPaint = Paint()
+
+    private fun drawSword(canvas: Canvas) {
+        val pixel = size / pixels.size.toFloat()
+        pixels.forEachIndexed { row, line ->
+            line.forEachIndexed { column, code ->
+                pixelPaint.color = when (code) {
+                    'O' -> Color.rgb(20, 24, 60)
+                    'W' -> Color.rgb(225, 245, 255)
+                    'B' -> Color.rgb(70, 140, 255)
+                    'Y' -> Color.rgb(245, 190, 50)
+                    'P' -> Color.rgb(170, 80, 230)
+                    'N' -> Color.rgb(120, 75, 40)
+                    else -> return@forEachIndexed
+                }
+                canvas.drawRect(column * pixel, row * pixel, (column + 1) * pixel, (row + 1) * pixel, pixelPaint)
+            }
         }
     }
 
@@ -65,6 +109,11 @@ class CursorOverlay(private val service: AccessibilityService) {
             if (position != null && position.size == 2) {
                 params.x = position[0]
                 params.y = position[1]
+                val over = isOnBubble(position[0], position[1])
+                if (over != sword) {
+                    sword = over
+                    view.invalidate()
+                }
                 if (shown) windows.updateViewLayout(view, params) else windows.addView(view, params)
                 shown = true
             } else {

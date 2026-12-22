@@ -26,7 +26,7 @@ class KeyCaptureAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         overlay = MapperOverlay(this) { profile -> engine.setProfile(profile) }
         InputInjector.connect()
-        cursor = CursorOverlay(this).also { it.start() }
+        cursor = CursorOverlay(this) { x, y -> overlay?.isOnBubble(x, y) == true }.also { it.start() }
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
