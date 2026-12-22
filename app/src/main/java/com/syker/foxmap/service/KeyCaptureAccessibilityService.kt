@@ -12,7 +12,11 @@ import com.syker.foxmap.mapping.KeyToTouchEngine
 
 class KeyCaptureAccessibilityService : AccessibilityService() {
 
-    private val engine by lazy { KeyToTouchEngine(applicationInfo.nativeLibraryDir + "/libmousegrab.so") }
+    private val engine by lazy {
+        KeyToTouchEngine(applicationInfo.nativeLibraryDir + "/libmousegrab.so") {
+            resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+        }
+    }
     private var overlay: MapperOverlay? = null
 
     override fun onServiceConnected() {

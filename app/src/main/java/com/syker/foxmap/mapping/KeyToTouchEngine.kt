@@ -3,7 +3,7 @@ package com.syker.foxmap.mapping
 import android.view.KeyEvent
 import com.syker.foxmap.input.InputInjector
 
-class KeyToTouchEngine(private val helper: String) {
+class KeyToTouchEngine(private val helper: String, private val screen: () -> Pair<Int, Int>) {
 
     private var profile: GameProfile? = null
     private val buttons = mutableMapOf<Int, Int>() // tecla -> id do dedo
@@ -22,7 +22,8 @@ class KeyToTouchEngine(private val helper: String) {
         val down = event.action == KeyEvent.ACTION_DOWN
 
         // tecla da câmera (padrão `) alterna entre cursor e mira
-        if (mappings.any { it.radius < 0 && it.keyCode == key }) {
+        val cameraKey = mappings.firstOrNull { it.radius < 0 }?.keyCode ?: KeyEvent.KEYCODE_GRAVE
+        if (key == cameraKey) {
             if (down && event.repeatCount == 0) {
                 aiming = !aiming
                 if (aiming) startAim() else InputInjector.aimStop()
@@ -51,8 +52,14 @@ class KeyToTouchEngine(private val helper: String) {
     }
 
     private fun startAim() {
-        val camera = profile?.mappings?.firstOrNull { it.radius < 0 } ?: return
-        InputInjector.aimStart(helper, camera.x, camera.y, -camera.radius)
+        val camera = profile?.mappings?.firstOrNull { it.radius < 0 }
+        if (camera != null) {
+            InputInjector.aimStart(helper, camera.x, camera.y, -camera.radius)
+        } else {
+            // sem câmera salva: arrasta no lado direito da tela
+            val (width, height) = screen()
+            InputInjector.aimStart(helper, width * 7 / 10, height * 4 / 10, 100)
+        }
     }
 
     private fun moveStick(stick: KeyMapping) {
