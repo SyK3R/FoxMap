@@ -6,5 +6,6 @@ interface IFoxMapInputService {
     oneway void touchUp(int id) = 3;
     oneway void aimStart(String helper, int x, int y, int percent, int tapX, int tapY) = 4;
     oneway void aimStop() = 5;
+    String status() = 6;
     void destroy() = 16777114;
 }

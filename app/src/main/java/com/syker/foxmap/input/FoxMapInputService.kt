@@ -58,14 +58,32 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
     }
 
     private var helper: Process? = null
+    @Volatile private var grabbed = 0
+    @Volatile private var error = ""
+
+    override fun status(): String {
+        if (grabbed > 0 && helper?.isAlive == true) return "Mouse preso ($grabbed)"
+        val process = helper
+        if (process != null && !process.isAlive) {
+            return when (process.exitValue()) {
+                1 -> "Falha: nenhum mouse encontrado"
+                3 -> "Falha: o Android não deixou prender o mouse"
+                else -> "Falha: captura encerrou (${process.exitValue()})"
+            }
+        }
+        return "Falha: captura não iniciou $error"
+    }
 
     @Synchronized
     override fun aimStart(helper: String, x: Int, y: Int, percent: Int, tapX: Int, tapY: Int) {
         aimStop()
+        grabbed = 0
+        error = ""
         val process = try {
             ProcessBuilder(helper).start()
         } catch (t: Throwable) {
             Log.e("FoxMapInput", "Falha ao capturar o mouse", t)
+            error = t.message ?: ""
             return
         }
         this.helper = process
@@ -79,7 +97,9 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
                     val (type, a, b) = line.split(" ")
                     synchronized(this) {
                         if (this.helper !== process) return@synchronized
-                        if (type == "C") {
+                        if (type == "G") {
+                            grabbed = a.toInt()
+                        } else if (type == "C") {
                             if (a == "1") touchDown(11, tapX, tapY) else touchUp(11)
                         } else if (type == "R") {
                             if (a == "0") {

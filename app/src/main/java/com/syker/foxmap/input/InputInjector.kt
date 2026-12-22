@@ -2,6 +2,8 @@ package com.syker.foxmap.input
 
 import android.content.ComponentName
 import android.content.ServiceConnection
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.util.Log
 import com.syker.foxmap.BuildConfig
@@ -9,6 +11,8 @@ import rikka.shizuku.Shizuku
 
 object InputInjector {
 
+    var onStatus: ((String) -> Unit)? = null // diagnóstico da captura do mouse
+    private val handler = Handler(Looper.getMainLooper())
     private var remote: IFoxMapInputService? = null
     private var camera: ((IFoxMapInputService) -> Unit)? = null
 
@@ -18,7 +22,7 @@ object InputInjector {
         .daemon(false)
         .processNameSuffix("input_service")
         .debuggable(BuildConfig.DEBUG)
-        .version(6)
+        .version(7)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -58,6 +62,9 @@ object InputInjector {
         val start = { service: IFoxMapInputService -> service.aimStart(helper, x, y, percent, tapX, tapY) }
         camera = start // guardado caso o Shizuku ainda esteja conectando
         call(start)
+        handler.postDelayed({
+            onStatus?.invoke(runCatching { remote?.status() }.getOrNull() ?: "Falha: Shizuku não conectado")
+        }, 800)
     }
 
     fun aimStop() {
