@@ -165,6 +165,9 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
             if (buttonState == 0) {
                 virtualX = cursorX
                 virtualY = cursorY
+                // avisa a nova posição antes de apertar, senão o salto vira giro de câmera
+                mouse(MotionEvent.ACTION_HOVER_MOVE)
+                SystemClock.sleep(30)
                 mouseDownTime = SystemClock.uptimeMillis()
                 buttonState = button
                 mouse(MotionEvent.ACTION_DOWN)
