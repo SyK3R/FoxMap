@@ -11,14 +11,12 @@ class KeyToTouchEngine(private val helper: String) {
     private var stickDown = false
     var paused = false
         private set
+    private var aiming = false // mouse preso na mira
 
     fun setProfile(newProfile: GameProfile?) {
         releaseAll()
         paused = false
         profile = newProfile
-        newProfile?.mappings?.firstOrNull { it.radius < 0 }?.let {
-            InputInjector.aimStart(helper, it.x, it.y, -it.radius)
-        }
     }
 
     fun onKey(event: KeyEvent): Boolean {
@@ -34,8 +32,20 @@ class KeyToTouchEngine(private val helper: String) {
             }
             if (down && (key == KeyEvent.KEYCODE_ENTER || key == KeyEvent.KEYCODE_NUMPAD_ENTER ||
                     key == KeyEvent.KEYCODE_ESCAPE)
-            ) paused = false
+            ) {
+                paused = false
+                if (aiming) startAim()
+            }
             return false
+        }
+
+        // tecla da câmera (padrão `) alterna entre cursor e mira
+        if (mappings.any { it.radius < 0 && it.keyCode == key }) {
+            if (down && event.repeatCount == 0) {
+                aiming = !aiming
+                if (aiming) startAim() else InputInjector.aimStop()
+            }
+            return true
         }
 
         val stick = mappings.firstOrNull { it.radius > 0 }
@@ -57,12 +67,18 @@ class KeyToTouchEngine(private val helper: String) {
                     if (stickDown) InputInjector.touchUp(0)
                     stickDown = false
                     paused = true
+                    InputInjector.aimStop()
                 }
             }
         } else {
             buttons.remove(key)?.let { InputInjector.touchUp(it) }
         }
         return true
+    }
+
+    private fun startAim() {
+        val camera = profile?.mappings?.firstOrNull { it.radius < 0 } ?: return
+        InputInjector.aimStart(helper, camera.x, camera.y, -camera.radius)
     }
 
     private fun moveStick(stick: KeyMapping) {
@@ -88,6 +104,7 @@ class KeyToTouchEngine(private val helper: String) {
     }
 
     fun releaseAll() {
+        aiming = false
         InputInjector.aimStop()
         buttons.values.forEach { InputInjector.touchUp(it) }
         buttons.clear()
