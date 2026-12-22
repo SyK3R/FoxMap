@@ -150,7 +150,6 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
                     virtualX = cursorX
                     virtualY = cursorY
                 }
-                if (buttonState == 0) hover(true)
                 val action = if (buttonState == 0) MotionEvent.ACTION_HOVER_MOVE else MotionEvent.ACTION_MOVE
                 mouse(action, dx = dx, dy = dy)
             }
@@ -163,7 +162,6 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
             if (buttonState == 0) {
                 virtualX = cursorX
                 virtualY = cursorY
-                hover(false) // mouse real sai do "flutuando" antes de apertar
                 mouseDownTime = SystemClock.uptimeMillis()
                 buttonState = button
                 mouse(MotionEvent.ACTION_DOWN)
@@ -178,18 +176,9 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
                 mouse(MotionEvent.ACTION_UP)
                 virtualX = cursorX
                 virtualY = cursorY
-                hover(true) // devolve ao jogo a posição da setinha
+                mouse(MotionEvent.ACTION_HOVER_MOVE)
             }
         }
-    }
-
-    private var hovering = false
-
-    private fun hover(on: Boolean) {
-        if (on == hovering) return
-        hovering = on
-        mouse(if (on) MotionEvent.ACTION_HOVER_ENTER else MotionEvent.ACTION_HOVER_EXIT)
-        if (on) mouse(MotionEvent.ACTION_HOVER_MOVE)
     }
 
     private fun mouse(action: Int, button: Int = 0, dx: Float = 0f, dy: Float = 0f, scroll: Float = 0f) {
@@ -235,7 +224,6 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         process.destroy()
         button(MotionEvent.BUTTON_PRIMARY, false)
         button(MotionEvent.BUTTON_SECONDARY, false)
-        hover(false)
     }
 
     override fun destroy() {
