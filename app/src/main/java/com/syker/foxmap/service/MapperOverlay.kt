@@ -35,13 +35,6 @@ class MapperOverlay(
     private val density = service.resources.displayMetrics.density
     private var bubble: View? = null
 
-    /** A posição (em pixels da tela) está em cima da bolinha vermelha? */
-    fun isOnBubble(x: Int, y: Int): Boolean {
-        val view = bubble?.takeIf { it.isShown } ?: return false
-        val at = IntArray(2)
-        view.getLocationOnScreen(at)
-        return x >= at[0] && x < at[0] + view.width && y >= at[1] && y < at[1] + view.height
-    }
     private var editor: FrameLayout? = null
     private var canvasView: EditorView? = null
     private var draft = mutableListOf<KeyMapping>()

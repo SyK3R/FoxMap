@@ -97,12 +97,8 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         aimStop()
         grabbed = 0
         error = ""
-        if (width == 0) {
-            width = tapX * 2
-            height = tapY * 2
-            cursorX = tapX.toFloat()
-            cursorY = tapY.toFloat()
-        }
+        width = tapX * 2
+        height = tapY * 2
         val process = try {
             ProcessBuilder(helper).start()
         } catch (t: Throwable) {
@@ -136,7 +132,14 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         when (type) {
             "G" -> grabbed = a
             "L" -> button(MotionEvent.BUTTON_PRIMARY, a == 1)
-            "R" -> button(MotionEvent.BUTTON_SECONDARY, a == 1)
+            "R" -> {
+                // o cursor do Android fica parado onde está; o arrasto parte do centro
+                if (a == 1 && buttonState == 0) {
+                    cursorX = width / 2f
+                    cursorY = height / 2f
+                }
+                button(MotionEvent.BUTTON_SECONDARY, a == 1)
+            }
             "W" -> mouse(MotionEvent.ACTION_SCROLL, scroll = a.toFloat())
             "M" -> {
                 val dx = a * SPEED
@@ -176,7 +179,6 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
                 mouse(MotionEvent.ACTION_UP)
                 virtualX = cursorX
                 virtualY = cursorY
-                mouse(MotionEvent.ACTION_HOVER_MOVE)
             }
         }
     }
