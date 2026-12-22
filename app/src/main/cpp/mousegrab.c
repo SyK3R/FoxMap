@@ -60,6 +60,8 @@ int main(void) {
                 dx += e.value;
             } else if (e.type == EV_REL && e.code == REL_Y) {
                 dy += e.value;
+            } else if (e.type == EV_REL && e.code == REL_WHEEL) {
+                printf("W %d 0\n", e.value);
             } else if (e.type == EV_KEY && (e.code == BTN_LEFT || e.code == BTN_RIGHT) && e.value < 2) {
                 printf("%c %d 0\n", e.code == BTN_LEFT ? 'L' : 'R', e.value);
             } else if (e.type == EV_SYN && (dx || dy)) {

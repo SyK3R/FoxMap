@@ -6,7 +6,6 @@ import android.view.InputDevice
 import android.view.InputEvent
 import android.view.MotionEvent
 import kotlin.concurrent.thread
-import kotlin.math.abs
 import kotlin.system.exitProcess
 
 /** Roda no processo shell do Shizuku e injeta multitoque direto no sistema. */
@@ -14,6 +13,7 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
 
     private val pointers = LinkedHashMap<Int, Pair<Float, Float>>()
     private var downTime = 0L
+    private val SPEED = 2.5f // velocidade do mouse: aumente se ainda estiver lento
 
     private val manager: Any by lazy {
         val clazz = try {
@@ -112,61 +112,104 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         }
         this.helper = process
         thread {
-            var originX = 0
-            var originY = 0
-            var fx = 0f
-            var fy = 0f
-            var looking = false // botão direito segurado
-            var dragging = false // dedo da câmera na tela
-            var clicking = false
             try {
                 process.inputStream.bufferedReader().forEachLine { line ->
                     val (type, a, b) = line.split(" ")
                     synchronized(this) {
-                        if (this.helper !== process) return@synchronized
-                        when (type) {
-                            "G" -> grabbed = a.toInt()
-                            "L" -> {
-                                clicking = a == "1"
-                                if (clicking) touchDown(11, cursorX.toInt(), cursorY.toInt()) else touchUp(11)
-                            }
-                            "R" -> {
-                                looking = a == "1"
-                                if (!looking) {
-                                    touchUp(10)
-                                    dragging = false
-                                }
-                            }
-                            "M" -> if (looking) {
-                                val mx = a.toInt() * percent / 100f
-                                val my = b.toInt() * percent / 100f
-                                // Perto do limite: solta o dedo e recomeça no ponto da câmera
-                                if (dragging && (abs(fx + mx - originX) > width / 5 || abs(fy + my - originY) > height / 4)) {
-                                    touchUp(10)
-                                    dragging = false
-                                }
-                                if (!dragging) {
-                                    originX = if (x < 0) width * 7 / 10 else x
-                                    originY = if (y < 0) height * 4 / 10 else y
-                                    fx = originX.toFloat()
-                                    fy = originY.toFloat()
-                                    touchDown(10, originX, originY)
-                                    dragging = true
-                                }
-                                fx += mx
-                                fy += my
-                                touchMove(10, fx.toInt(), fy.toInt())
-                            } else {
-                                cursorX = (cursorX + a.toInt()).coerceIn(0f, width - 1f)
-                                cursorY = (cursorY + b.toInt()).coerceIn(0f, height - 1f)
-                                if (clicking) touchMove(11, cursorX.toInt(), cursorY.toInt())
-                            }
-                        }
+                        if (this.helper === process) onMouse(type, a.toInt(), b.toInt())
                     }
                 }
             } catch (t: Throwable) {
                 Log.w("FoxMapInput", "Leitura do mouse encerrada", t)
             }
+        }
+    }
+
+    // O jogo recebe eventos de MOUSE (não de toque). Com um botão segurado, a posição
+    // enviada não tem limite de tela; a setinha desenhada fica parada.
+    private var buttonState = 0
+    private var mouseDownTime = 0L
+    private var virtualX = 0f
+    private var virtualY = 0f
+
+    private fun onMouse(type: String, a: Int, b: Int) {
+        when (type) {
+            "G" -> grabbed = a
+            "L" -> button(MotionEvent.BUTTON_PRIMARY, a == 1)
+            "R" -> button(MotionEvent.BUTTON_SECONDARY, a == 1)
+            "W" -> mouse(MotionEvent.ACTION_SCROLL, scroll = a.toFloat())
+            "M" -> {
+                val dx = a * SPEED
+                val dy = b * SPEED
+                if (buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
+                    virtualX += dx
+                    virtualY += dy
+                } else {
+                    cursorX = (cursorX + dx).coerceIn(0f, width - 1f)
+                    cursorY = (cursorY + dy).coerceIn(0f, height - 1f)
+                    virtualX = cursorX
+                    virtualY = cursorY
+                }
+                val action = if (buttonState == 0) MotionEvent.ACTION_HOVER_MOVE else MotionEvent.ACTION_MOVE
+                mouse(action, dx = dx, dy = dy)
+            }
+        }
+    }
+
+    private fun button(button: Int, pressed: Boolean) {
+        if (pressed == (buttonState and button != 0)) return
+        if (pressed) {
+            if (buttonState == 0) {
+                virtualX = cursorX
+                virtualY = cursorY
+                mouseDownTime = SystemClock.uptimeMillis()
+                buttonState = button
+                mouse(MotionEvent.ACTION_DOWN)
+            } else {
+                buttonState = buttonState or button
+            }
+            mouse(MotionEvent.ACTION_BUTTON_PRESS, button)
+        } else {
+            buttonState = buttonState and button.inv()
+            mouse(MotionEvent.ACTION_BUTTON_RELEASE, button)
+            if (buttonState == 0) {
+                mouse(MotionEvent.ACTION_UP)
+                virtualX = cursorX
+                virtualY = cursorY
+                mouse(MotionEvent.ACTION_HOVER_MOVE)
+            }
+        }
+    }
+
+    private fun mouse(action: Int, button: Int = 0, dx: Float = 0f, dy: Float = 0f, scroll: Float = 0f) {
+        val props = MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_MOUSE
+        }
+        val coords = MotionEvent.PointerCoords().apply {
+            x = virtualX
+            y = virtualY
+            pressure = if (buttonState == 0) 0f else 1f
+            setAxisValue(MotionEvent.AXIS_RELATIVE_X, dx)
+            setAxisValue(MotionEvent.AXIS_RELATIVE_Y, dy)
+            setAxisValue(MotionEvent.AXIS_VSCROLL, scroll)
+        }
+        val now = SystemClock.uptimeMillis()
+        val event = MotionEvent.obtain(
+            if (buttonState == 0 && action != MotionEvent.ACTION_UP) now else mouseDownTime, now,
+            action, 1, arrayOf(props), arrayOf(coords),
+            0, buttonState, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0
+        )
+        try {
+            if (button != 0) {
+                MotionEvent::class.java.getMethod("setActionButton", Int::class.javaPrimitiveType)
+                    .invoke(event, button)
+            }
+            inject.invoke(manager, event, 0)
+        } catch (t: Throwable) {
+            Log.e("FoxMapInput", "Falha ao injetar mouse", t)
+        } finally {
+            event.recycle()
         }
     }
 
@@ -179,8 +222,8 @@ class FoxMapInputService : IFoxMapInputService.Stub() {
         } catch (_: Exception) {
         }
         process.destroy()
-        touchUp(10)
-        touchUp(11)
+        button(MotionEvent.BUTTON_PRIMARY, false)
+        button(MotionEvent.BUTTON_SECONDARY, false)
     }
 
     override fun destroy() {
